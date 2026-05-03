@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraSearch</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --text-main: #c9d1d9;
+            --accent: #00ffcc;
+            --secondary: #8b949e;
+            --card-bg: #161b22;
+            --border: #30363d;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            margin-top: 10vh; /* Starts lower like Google */
+        }
+
+        .logo {
+            font-size: 3rem;
+            font-weight: 700;
+            letter-spacing: -1px;
+            color: #ffffff;
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .search-box {
+            display: flex;
+            width: 100%;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 5px 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: border-color 0.2s;
+        }
+
+        .search-box:focus-within {
+            border-color: var(--accent);
+        }
+
+        .search-input {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 1.1rem;
+            padding: 12px 10px;
+            outline: none;
+        }
+
+        .search-btn {
+            background: transparent;
+            border: none;
+            color: var(--accent);
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 0 10px;
+        }
+
+        .metrics {
+            color: var(--secondary);
+            font-size: 0.85rem;
+            margin-top: 20px;
+            margin-bottom: 20px;
+            font-family: monospace;
+        }
+
+        .results {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .result-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            padding: 20px;
+            border-radius: 12px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .result-card:hover {
+            border-color: var(--secondary);
+            transform: translateY(-2px);
+        }
+
+        .result-title {
+            color: #58a6ff;
+            font-size: 1.2rem;
+            margin: 0 0 8px 0;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .result-title:hover {
+            text-decoration: underline;
+        }
+
+        .result-snippet {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: var(--text-main);
+            margin: 0 0 10px 0;
+        }
+
+        .result-meta {
+            font-size: 0.8rem;
+            color: var(--secondary);
+            font-family: monospace;
+        }
+
+        /* Move header up when searching */
+        .searching .header {
+            margin-top: 20px;
+            margin-bottom: 30px;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .searching .logo {
+            font-size: 1.8rem;
+        }
+
+        /* NEW ADDITIONS: Badge styling for Match Type */
+        .badge { font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; border: 1px solid; font-weight: bold;}
+        .badge-exact { color: #00ffcc; border-color: #00ffcc; background: rgba(0, 255, 204, 0.1); }
+        .badge-ai { color: #9b51e0; border-color: #9b51e0; background: rgba(155, 81, 224, 0.1); }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="main-container">
+        <div class="header" id="header">
+            <div class="logo">Aura<span>Search</span></div>
+        </div>
+
+        <div class="search-box">
+            <!-- UPDATED: Placeholder text reflects 10,000 documents -->
+            <input type="text" id="query-input" class="search-input" placeholder="Search 10,000 documents..." autocomplete="off">
+            <button class="search-btn" onclick="executeSearch()">🔍</button>
+        </div>
+
+        <div id="metrics" class="metrics"></div>
+        <div id="results" class="results"></div>
+    </div>
+
+    <script>
+        // Listen for the Enter key
+        document.getElementById('query-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                executeSearch();
+            }
+        });
+
+        async function executeSearch() {
+            const query = document.getElementById('query-input').value.trim();
+            if (!query) return;
+
+            // UI Adjustments
+            document.getElementById('main-container').classList.add('searching');
+            const resultsDiv = document.getElementById('results');
+            const metricsDiv = document.getElementById('metrics');
+            
+            resultsDiv.innerHTML = '';
+            metricsDiv.innerHTML = 'Executing query...';
+
+            try {
+                // Fetch from your local C++ API Gateway
+                const response = await fetch(`http://localhost:8080/search?q=${encodeURIComponent(query)}`);
+                
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // UPDATED: Render Metrics reflecting 10,000 docs
+                metricsDiv.innerHTML = `Found ${data.results.length} results from 10,000 docs (Backend Latency: <strong>${data.latency_microseconds} µs</strong>)`;
+
+                // Render Results
+                if (data.results.length === 0) {
+                    resultsDiv.innerHTML = '<p style="color: var(--secondary)">No documents matched your query.</p>';
+                    return;
+                }
+
+                data.results.forEach((result, index) => {
+                    // UPDATED: Use the snippet coming directly from the backend JSON
+                    const textSnippet = result.snippet || "Content not found.";
+                    
+                    // Simple logic to create a dynamic title based on the content
+                    const words = textSnippet.split(' ');
+                    const title = words.slice(0, 5).join(' ') + '...';
+
+                    // UPDATED: Determine badge CSS class based on engine type
+                    const badgeClass = result.type === "Exact Match" ? "badge badge-exact" : "badge badge-ai";
+
+                    const card = document.createElement('div');
+                    card.className = 'result-card';
+                    // UPDATED: Card HTML now includes the badge header and uses result.type
+                    card.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h3 class="result-title">${title}</h3>
+                            <span class="${badgeClass}">${result.type}</span>
+                        </div>
+                        <p class="result-snippet">${textSnippet}</p>
+                        <div class="result-meta">DocID: ${result.doc_id} | Core Score: ${result.score.toFixed(4)}</div>
+                    `;
+                    resultsDiv.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error("Search failed:", error);
+                metricsDiv.innerHTML = `<span style="color: #ff7b72;">Connection Error. Is your C++ server running on port 8080?</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
