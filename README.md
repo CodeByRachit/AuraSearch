@@ -2,35 +2,35 @@
 
 ## Project Overview
 
-AuraSearch is an ultra-low latency, hybrid search engine built in **C++20**. It combines traditional keyword-based retrieval (**BM25**) with AI-driven semantic understanding (**Cosine Similarity**) to deliver precise results in microseconds. 
+AuraSearch is an ultra-low latency, hybrid search engine built in **C++20**. It combines traditional keyword-based retrieval (**BM25**) with AI-driven semantic understanding (**Cosine Similarity**) to deliver precise results across massive datasets in milliseconds.
 
-Built with high-frequency trading (HFT) principles in mind, the engine utilizes multithreading, pre-computed math, and hardware-level optimizations to search through 10,000+ documents with sub-millisecond backend latency.
+Built with high-frequency trading (HFT) principles in mind, the engine utilizes strict contiguous memory layouts, L1 cache prefetching, and hardware-level SIMD vectorization to search through 1,000,000 high-dimensional documents with a maximum backend latency of **~21,000 µs (21 ms)**.
 
 ---
 
 ## 🔥 Performance & Unique Features
 
-This solution is engineered for absolute minimal latency and maximum throughput, leveraging modern C++ capabilities.
+This solution is engineered for absolute minimal latency and maximum throughput by aggressively minimizing heap allocations and optimizing the memory wall.
 
 | Feature | Technical Implementation | Value |
 | :--- | :--- | :--- |
 | **Hybrid Search Core** | Dual-engine architecture utilizing BM25 for sparse retrieval and a Vector Matcher for dense retrieval. | **PRECISION:** Combines exact keyword matches with contextual AI understanding. |
-| **Massive Throughput** | Optimized memory mapping to handle 10,000+ document ingestion and search without performance degradation. | **SCALABILITY:** Readily scales to large datasets without bottlenecking. |
-| **Multithreaded Gateway** | Uses `std::async` to parallelize search tasks across available CPU cores. | **LOW LATENCY:** Cuts response times in half by effectively utilizing modern multi-core processors. |
-| **Hardware Optimized** | Compiled with `-O3` and `-march=native` flags. | **SPEED:** Unlocks SIMD auto-vectorization and specialized CPU instructions for math-heavy cosine similarity. |
+| **Zero-Allocation Hot Path** | Pre-allocated vectors and strict sequential processing without OS thread-spawning overhead. | **LOW LATENCY:** Bypasses operating system context switching and locks during search execution. |
+| **L1 Cache Optimization** | Dense contiguous data structures (using `float` instead of `double`) to halve memory footprint to ~384MB. | **THROUGHPUT:** Prevents RAM bandwidth bottlenecks and perfectly feeds the CPU cache. |
+| **Hardware Accelerated** | Compiled with `-O3`, `-ffast-math`, and `-march=native` flags. | **SPEED:** Unlocks compiler-hinted SIMD auto-vectorization (`#pragma clang loop vectorize`) for massive dot-product math. |
 | **Sleek Web Interface** | Modern, dark-mode frontend communicating with the C++ backend via a RESTful API. | **USABILITY:** Provides a professional, clean, and interactive user experience. |
 
 ---
 
-## 📊 System Metrics Summary (Typical)
+## 📊 System Metrics Summary (Exact Math)
 
-The following metrics are achieved through hardware-level tuning and pre-computed mathematics:
+The following metrics are achieved on local Apple Silicon hardware using brute-force Exact KNN (no approximate graphs) over **1 million records**:
 
 | Task | Document Count | Latency (Avg) | **Status** |
 | :--- | :--- | :--- | :--- |
-| **Sparse Search (BM25)** | 10,000 Docs | **~~200-300 µs** | **SUCCESS** |
-| **Dense Search (AI)** | 10,000 Docs | **~1200-1400 µs** | **SUCCESS** |
-| **Total Hybrid Latency** | 10,000 Docs | **< 1700 µs** | **SUCCESS** |
+| **Sparse Search (BM25)** | 1,000,000 Docs | **~1,500 µs** | **SUCCESS** |
+| **Dense Search (AI)** | 1,000,000 Docs | **~19,500 µs** | **SUCCESS** |
+| **Total Hybrid Latency** | 1,000,000 Docs | **Max 21,000 µs** | **SUCCESS** |
 
 ---
 
@@ -39,7 +39,7 @@ The following metrics are achieved through hardware-level tuning and pre-compute
 AuraSearch/
 ├── src/                  # Core C++ source files
 │   ├── main.cpp          # Entry point and API Gateway
-│   ├── BM25.cpp          # Sparse retrieval logic
+│   ├── BM25Scorer.cpp    # Sparse retrieval logic
 │   └── VectorMatcher.cpp # Dense semantic retrieval logic
 ├── include/              # Header files (.h / .hpp)
 ├── frontend/             # The Web Interface
@@ -47,6 +47,7 @@ AuraSearch/
 │   ├── style.css         # Dark-mode styling
 │   └── app.js            # API communication logic
 ├── CMakeLists.txt        # Build configuration file
+├── .gitignore            # Git exclusion rules
 └── README.md             # Project documentation
 ```
 
@@ -60,34 +61,28 @@ Before building, ensure you have the following installed on your system:
 * **Git**
 
 ### 1. Clone the Repository
-
-Open your terminal and pull the code from the primary `CodeByRachit` repository:
+Open your terminal and pull the code from the primary repository:
 ```bash
 git clone [https://github.com/CodeByRachit/AuraSearch.git](https://github.com/CodeByRachit/AuraSearch.git)
 cd AuraSearch
 ```
 
-### 2. Build the Project
-
-Create a build directory and compile the C++ engine:
-
+### 2. Build the Project (Release Mode)
+To achieve the 21ms latency, you must compile in **Release mode** to unlock hardware optimizations. Create a build directory and compile:
 ```bash
 mkdir build && cd build
-cmake ..
+cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-O3 -march=native -ffast-math" ..
 cmake --build .
 ```
 
 ### 3. Start the Backend Server
-
 From the `build` directory, execute the compiled binary:
-
 ```bash
 ./AuraSearch
 ```
-*The server will boot up, generate 10,000 synthetic documents, and begin listening for requests on `http://localhost:8080`.*
+*The server will boot up, generate 1,000,000 synthetic documents, load them into the Inverted Index, and begin listening for requests on `http://localhost:8080`.*
 
 ### 4. Launch the Frontend
-
 Use the Live Server extension to open the frontend:
 1. In VS Code, right-click `frontend/index.html`.
 2. Select **Open with Live Server**.
@@ -97,11 +92,11 @@ Use the Live Server extension to open the frontend:
 
 ## 👨‍💻 Contributing
 
-We use a Gitflow workflow. Please follow these steps to contribute:
+We use a standard branching workflow. Please follow these steps to contribute:
 
-1. **Switch to the development branch:**
+1. **Pull the latest changes:**
    ```bash
-   git checkout dev
+   git pull origin main
    ```
 2. **Create a feature branch:**
    ```bash
@@ -109,10 +104,11 @@ We use a Gitflow workflow. Please follow these steps to contribute:
    ```
 3. **Commit your changes:**
    ```bash
+   git add .
    git commit -m "feat: added hardware-accelerated scoring"
    ```
-4. **Push to dev:**
+4. **Push to the repository:**
    ```bash
-   git push origin feature/your-feature-name
+   git push -u origin feature/your-feature-name
    ```
 5. **Open a Pull Request** targeting the `dev` branch.
